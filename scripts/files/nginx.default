@@ -1,0 +1,2 @@
+# Defaults for nginx init script (used only without systemd)
+#DAEMON_OPTS=""

@@ -1,0 +1,4 @@
+dist/
+scripts/nginx-*.tar.gz
+scripts/debian/debian/
+scripts/debian/*.tar.xz

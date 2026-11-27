@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then systemctl --system daemon-reload >/dev/null || true; fi
+if [ "$1" = "purge" ]; then
+    update-rc.d nginx remove >/dev/null || true
+    rm -rf /var/cache/nginx /var/log/nginx
+fi
+exit 0

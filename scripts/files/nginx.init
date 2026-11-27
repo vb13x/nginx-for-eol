@@ -1,0 +1,42 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          nginx
+# Required-Start:    $local_fs $remote_fs $network $syslog $named
+# Required-Stop:     $local_fs $remote_fs $network $syslog $named
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: nginx web server
+### END INIT INFO
+DAEMON=/usr/sbin/nginx
+PIDFILE=/run/nginx.pid
+CONF=/etc/nginx/nginx.conf
+[ -x "$DAEMON" ] || exit 0
+[ -r /etc/default/nginx ] && . /etc/default/nginx
+. /lib/lsb/init-functions
+
+do_test() { $DAEMON -t -q -c $CONF $DAEMON_OPTS; }
+
+case "$1" in
+  start)
+    log_daemon_msg "Starting nginx" "nginx"
+    do_test || { log_end_msg 1; exit 1; }
+    start-stop-daemon --start --quiet --pidfile $PIDFILE --exec $DAEMON -- -c $CONF $DAEMON_OPTS
+    log_end_msg $? ;;
+  stop)
+    log_daemon_msg "Stopping nginx" "nginx"
+    start-stop-daemon --stop --quiet --retry=TERM/30/KILL/5 --pidfile $PIDFILE --name nginx
+    log_end_msg $? ;;
+  reload|force-reload)
+    log_daemon_msg "Reloading nginx" "nginx"
+    do_test && start-stop-daemon --stop --signal HUP --quiet --pidfile $PIDFILE --name nginx
+    log_end_msg $? ;;
+  restart)
+    do_test || exit 1
+    $0 stop; $0 start ;;
+  configtest|test)
+    $DAEMON -t -c $CONF ;;
+  status)
+    status_of_proc -p $PIDFILE $DAEMON nginx ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|reload|force-reload|status|configtest}" >&2; exit 3 ;;
+esac

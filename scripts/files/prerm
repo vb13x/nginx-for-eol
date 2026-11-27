@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+if [ "$1" = "remove" ] && [ -x /usr/sbin/invoke-rc.d ]; then invoke-rc.d nginx stop || true; fi
+exit 0
