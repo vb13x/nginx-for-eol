@@ -1,18 +1,26 @@
 #!/bin/bash
 # Runs inside debian/eol:<codename> container. Args: codename
 set -euo pipefail
+. /src/lib.sh
 CODENAME=$1; NV=1.30.8; REV=1~$CODENAME; MIRROR=http://127.0.0.1:8080
+# PHASE=deps: install build deps as root with network (signatures verified by apt).
+# PHASE=build: compile/package, run by build-all.sh offline as a non-root user. Default: both.
+PHASE=${PHASE:-all}
+if [ "$PHASE" != build ]; then
 cat > /etc/apt/sources.list <<S
 deb $MIRROR/debian $CODENAME main
 deb $MIRROR/debian-security $CODENAME/updates main
 S
 rm -f /etc/apt/sources.list.d/*
-echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
+printf 'Acquire::Check-Valid-Until "false";\nAPT::Get::AllowUnauthenticated "false";\n' > /etc/apt/apt.conf.d/99archive
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
+apt-get update -q 2>&1 | tee /tmp/apt-update.log
+if grep -qE "NO_PUBKEY|not signed|KEYEXPIRED|BADSIG|GPG error|EXPKEYSIG" /tmp/apt-update.log; then echo "APT signature check failed" >&2; exit 1; fi
 apt-get install -y -q --no-install-recommends build-essential dpkg-dev fakeroot \
   libpcre3-dev zlib1g-dev libssl-dev libgeoip-dev
-mkdir -p /work && cd /work
+fi
+if [ "$PHASE" = deps ]; then exit 0; fi
+mkdir -p /tmp/work && cd /tmp/work
 tar xzf /src/nginx-$NV.tar.gz && cd nginx-$NV
 ./configure --prefix=/etc/nginx --sbin-path=/usr/sbin/nginx --modules-path=/usr/lib/nginx/modules \
  --conf-path=/etc/nginx/nginx.conf --error-log-path=/var/log/nginx/error.log \
@@ -31,7 +39,7 @@ tar xzf /src/nginx-$NV.tar.gz && cd nginx-$NV
  --with-cc-opt="-g -O2 -fstack-protector-strong -Wformat -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -fPIC" \
  --with-ld-opt="-Wl,-z,relro -Wl,-z,now -Wl,--as-needed -pie"
 make -j"$(nproc)"
-P=/work/pkg; rm -rf $P; make install DESTDIR=$P
+P=/tmp/work/pkg; rm -rf $P; make install DESTDIR=$P
 # layout
 rm -f $P/etc/nginx/*.default
 mkdir -p $P/usr/share/nginx $P/etc/nginx/conf.d $P/var/log/nginx $P/var/cache/nginx $P/usr/lib/nginx/modules \
@@ -49,10 +57,10 @@ gzip -9n -c CHANGES > $P/usr/share/doc/nginx-lite/changelog.gz
 mkdir -p $P/etc/nginx/modules-enabled
 for s in postinst prerm postrm; do install -m755 /src/files/$s $P/DEBIAN/$s; done
 VER=$NV-$REV
-mkdir -p /out /work/shl/debian && printf 'Source: nginx\n\nPackage: nginx\nArchitecture: any\n' > /work/shl/debian/control
-shdeps() { (cd /work/shl && dpkg-shlibdeps -O "$@" 2>/dev/null | sed 's/^shlibs:Depends=//'); }
+mkdir -p /out /tmp/work/shl/debian && printf 'Source: nginx\n\nPackage: nginx\nArchitecture: any\n' > /tmp/work/shl/debian/control
+shdeps() { (cd /tmp/work/shl && dpkg-shlibdeps -O "$@" 2>/dev/null | sed 's/^shlibs:Depends=//'); }
 # debug symbols package
-D=/work/dbg; rm -rf $D; mkdir -p $D/DEBIAN $D/usr/share/doc
+D=/tmp/work/dbg; rm -rf $D; mkdir -p $D/DEBIAN $D/usr/share/doc
 for f in $P/usr/sbin/nginx $P/usr/lib/nginx/modules/*.so; do
   id=$(readelf -n $f | sed -n 's/.*Build ID: //p'); dd=$D/usr/lib/debug/.build-id/${id:0:2}; mkdir -p $dd
   objcopy --only-keep-debug --compress-debug-sections $f $dd/${id:2}.debug
@@ -61,7 +69,7 @@ for f in $P/usr/sbin/nginx $P/usr/lib/nginx/modules/*.so; do
 done
 ln -s nginx-lite $D/usr/share/doc/nginx-lite-dbg
 # module packages: name|description|files...
-mkmod() { local name=$1 desc=$2; shift 2; local M=/work/$name; rm -rf $M
+mkmod() { local name=$1 desc=$2; shift 2; local M=/tmp/work/$name; rm -rf $M
   mkdir -p $M/DEBIAN $M/usr/lib/nginx/modules $M/usr/share/nginx/modules-available $M/usr/share/doc
   local so loads=""
   for so in "$@"; do mv $P/usr/lib/nginx/modules/$so $M/usr/lib/nginx/modules/; loads="$loads$M/usr/lib/nginx/modules/$so "
@@ -88,7 +96,7 @@ Description: nginx $desc dynamic module
  (remove the symlink to disable it; it is not re-created on upgrade).
 C
   build $M /out/${name}_${VER}_amd64.deb; }
-build() { dpkg-deb --root-owner-group -Zxz --build "$1" "$2" >/dev/null 2>&1 || fakeroot dpkg-deb -Zxz --build "$1" "$2" >/dev/null; }
+build() { if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then find "$1" -exec touch -h -d @"$SOURCE_DATE_EPOCH" {} +; fi; dpkg-deb --root-owner-group -Zxz --build "$1" "$2" >/dev/null 2>&1 || fakeroot dpkg-deb -Zxz --build "$1" "$2" >/dev/null; normalize_deb "$2"; }
 mkmod nginx-lite-module-stream "stream (TCP/UDP proxy)" ngx_stream_module.so
 mkmod nginx-lite-module-geoip "GeoIP legacy (http)" ngx_http_geoip_module.so
 PRIO=60 EXTRADEP="nginx-lite-module-stream (= $VER)" mkmod nginx-lite-module-stream-geoip "GeoIP legacy (stream)" ngx_stream_geoip_module.so
@@ -133,4 +141,7 @@ Description: high performance web server, lite build (nginx $NV for Debian $CODE
  nginx-lite-module-geoip and nginx-lite-module-stream-geoip (GeoIP legacy).
 C
 build $P /out/nginx-lite_${VER}_amd64.deb
-$P/usr/sbin/nginx -V 2>&1 | head -3
+# build record: toolchain/library versions and nginx -V of every binary
+{ echo "variant: lite  release: $CODENAME"; echo "SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-unset}"; echo; \
+  for b in $(find /tmp/work -path '*objs/nginx' -type f -o -path '*/usr/sbin/nginx' -type f | sort); do echo "== $b"; $b -V 2>&1; echo; done; \
+  echo "== build dependencies"; dpkg-query -W -f '${Package} ${Version}\n'; } > /out/BUILDINFO-lite-$CODENAME.txt

@@ -15,14 +15,15 @@
 
 ## Збірка
 
-Потрібні Docker і доступ до nginx.org та archive.debian.org.
+Потрібні Docker, gpg, curl і доступ до nginx.org та archive.debian.org.
 
 ```sh
 ./build-all.sh                 # усе
 ./build-all.sh debian lite     # лише вибрані: org, single, lite, debian
 ```
 
-Результат з'явиться в `dist/`. Сорці nginx і Debian-пакування (`nginx_1.18.0-6.1+deb11u3.debian.tar.xz`) завантажуються автоматично
+Результат з'явиться в `dist/` разом з `SHA256SUMS` і `BUILDINFO-*.txt` (nginx -V та версії build-залежностей).
+Про перевірку підписів, ізоляцію, відтворюваність і відповідність оригінальному nginx див. [docs/SECURITY.md](docs/SECURITY.md). Сорці nginx і Debian-пакування (`nginx_1.18.0-6.1+deb11u3.debian.tar.xz`) завантажуються автоматично
 й перевіряються за `scripts/sources.sha256`. Старий apt у jessie не вміє HTTPS, тому `scripts/proxy.py` піднімає локальний
 HTTP-релей на `127.0.0.1:8080` до `https://archive.debian.org`.
 

@@ -1,0 +1,4 @@
+# Base images pinned by digest (Docker Hub debian/eol). Update deliberately, never implicitly.
+jessie  debian/eol@sha256:81cc60273fcd009665b917085e8edb4a44af01130e42a9349545bcaaf05236a2
+stretch debian/eol@sha256:87de8b3de9239bd73f9d73bd3816411e156705c7517dd0177b50136e97cdb43f
+buster  debian/eol@sha256:3207f48cbea2d8c398c1ecd43ba351c8cad5b2a3676cd365f5e144d51ff39650

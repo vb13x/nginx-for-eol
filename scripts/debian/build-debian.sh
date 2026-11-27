@@ -1,21 +1,29 @@
 #!/bin/bash
 # Debian-style nginx packages (bullseye packaging scheme) for an old Debian release.
-# Runs inside debian/eol:<codename>. /s = this dir (nginx tarball + Debian's debian/ dir), /out = output.
+# Runs inside debian/eol:<codename>. /src = scripts/ (nginx tarball, extracted Debian debian/ dir), /out = output.
 set -euo pipefail
-C=$1; NV=1.30.8
+. /src/lib.sh
+C=$1; CODENAME=$1; NV=1.30.8
 case $C in jessie) DN=8;; stretch) DN=9;; buster) DN=10;; esac
 VER=$NV-1~deb${DN}u1; ABI=nginx-abi-$NV-1
+# PHASE=deps: install build deps as root with network (signatures verified by apt).
+# PHASE=build: compile/package, run by build-all.sh offline as a non-root user. Default: both.
+PHASE=${PHASE:-all}
+if [ "$PHASE" != build ]; then
 MIRROR=http://127.0.0.1:8080
 printf 'deb %s/debian %s main\ndeb %s/debian-security %s/updates main\n' $MIRROR $C $MIRROR $C > /etc/apt/sources.list
 # jessie has libmaxminddb (GeoIP2) only in jessie-backports
 if [ $C = jessie ]; then echo "deb $MIRROR/debian jessie-backports main" >> /etc/apt/sources.list; fi
-rm -f /etc/apt/sources.list.d/*; echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
+rm -f /etc/apt/sources.list.d/*; printf 'Acquire::Check-Valid-Until "false";\nAPT::Get::AllowUnauthenticated "false";\n' > /etc/apt/apt.conf.d/99archive
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
+apt-get update -q 2>&1 | tee /tmp/apt-update.log
+if grep -qE "NO_PUBKEY|not signed|KEYEXPIRED|BADSIG|GPG error|EXPKEYSIG" /tmp/apt-update.log; then echo "APT signature check failed" >&2; exit 1; fi
 apt-get install -y -q --no-install-recommends build-essential dpkg-dev fakeroot patch \
   libpcre3-dev zlib1g-dev libssl-dev libxslt1-dev libxml2-dev libgd-dev libgeoip-dev \
   libpam0g-dev libexpat1-dev libmaxminddb-dev
-DEB=/src/debian/debian; W=/work; rm -rf $W; mkdir -p $W /out; cd $W
+fi
+if [ "$PHASE" = deps ]; then exit 0; fi
+DEB=/src/debian/debian; W=/tmp/work; rm -rf $W; mkdir -p $W /out; cd $W
 tar xzf /src/nginx-$NV.tar.gz; mv nginx-$NV src
 (cd src && patch -p1 < $DEB/patches/0002-Make-sure-signature-stays-the-same-in-all-nginx-buil.patch)
 # third-party modules shipped in Debian's source package + their Debian patches
@@ -48,7 +56,7 @@ cp -a src b-light; cp -a src b-core
 (cd b-core && ./configure "${COMMON[@]}" "${CORE[@]}" "${ADD[@]}" && make -j"$(nproc)" && make -j"$(nproc)" modules)
 mkdir -p shl/debian; printf 'Source: nginx\n\nPackage: nginx\nArchitecture: any\n' > shl/debian/control
 shdeps() { (cd $W/shl && dpkg-shlibdeps -O "$@" 2>/dev/null | sed 's/^shlibs:Depends=//'); }
-build() { chmod 0755 "$1"/DEBIAN; dpkg-deb --root-owner-group -Zxz --build "$1" "$2" >/dev/null 2>&1 || fakeroot dpkg-deb -Zxz --build "$1" "$2" >/dev/null; }
+build() { if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then find "$1" -exec touch -h -d @"$SOURCE_DATE_EPOCH" {} +; fi; chmod 0755 "$1"/DEBIAN; dpkg-deb --root-owner-group -Zxz --build "$1" "$2" >/dev/null 2>&1 || fakeroot dpkg-deb -Zxz --build "$1" "$2" >/dev/null; normalize_deb "$2"; }
 strip_bin() { strip --strip-unneeded --remove-section=.comment --remove-section=.note "$1"; }
 desc_head=' Nginx ("engine X") is a high-performance web and reverse proxy server
  created by Igor Sysoev. This is nginx '"$NV"' from nginx.org, packaged with
@@ -179,4 +187,7 @@ meta nginx "Depends: $(r nginx-core) | $(r nginx-full) | $(r nginx-light) | $(r 
  "small, powerful, scalable web/proxy server" " This is a dependency package to install either nginx-core (by default),
  nginx-full, nginx-light or nginx-extras."
 ls /out/*~deb${DN}u1* | wc -l
-$W/b-core/objs/nginx -V 2>&1 | head -3
+# build record: toolchain/library versions and nginx -V of every binary
+{ echo "variant: debian  release: $CODENAME"; echo "SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-unset}"; echo; \
+  for b in $(find /tmp/work -path '*objs/nginx' -type f -o -path '*/usr/sbin/nginx' -type f | sort); do echo "== $b"; $b -V 2>&1; echo; done; \
+  echo "== build dependencies"; dpkg-query -W -f '${Package} ${Version}\n'; } > /out/BUILDINFO-debian-$CODENAME.txt

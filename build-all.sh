@@ -1,34 +1,67 @@
 #!/bin/bash
 # Rebuild everything with Docker: ./build-all.sh [org|single|lite|debian ...]   (default: all)
-# Output goes to ./dist/. Needs Docker and HTTPS access to nginx.org and archive.debian.org.
+# Output: ./dist/. Needs Docker and HTTPS access to nginx.org and archive.debian.org.
+#
+# Supply chain / isolation:
+#  - nginx tarball: GPG signature checked against keys/ (pinned fingerprints) + pinned sha256
+#  - Debian packaging tarball: checked through Debian's signed InRelease -> Sources.xz + pinned sha256
+#  - base images pinned by digest (scripts/images.lock)
+#  - build deps installed by apt with signature checks (any GPG warning aborts)
+#  - compilation runs with --network none, as uid 1000, read-only rootfs and read-only sources,
+#    all capabilities dropped, no-new-privileges
+#  - SOURCE_DATE_EPOCH = nginx release date from CHANGES; tarballs are written deterministically
 set -euo pipefail
 cd "$(dirname "$0")"; ROOT=$PWD; S=$ROOT/scripts; DIST=$ROOT/dist; NV=1.30.8
 DEBSRC=nginx_1.18.0-6.1+deb11u3.debian.tar.xz
 RELEASES="jessie stretch buster"; TARGETS="${*:-org single lite debian}"
+img() { awk -v c=$1 '$1==c{print $2}' $S/images.lock; }
 mkdir -p $DIST
-# sources
+
+# ---- sources ----
 [ -f $S/nginx-$NV.tar.gz ] || curl -fsSL -o $S/nginx-$NV.tar.gz https://nginx.org/download/nginx-$NV.tar.gz
 [ -f $S/debian/$DEBSRC ] || curl -fsSL -o $S/debian/$DEBSRC https://archive.debian.org/debian/pool/main/n/nginx/$DEBSRC
 (cd $S && sha256sum -c sources.sha256)
-[ -d $S/debian/debian ] || tar xJf $S/debian/$DEBSRC -C $S/debian
+$S/verify-nginx.sh nginx-$NV.tar.gz
+for c in $RELEASES; do docker pull -q "$(img $c)" >/dev/null; done
+$S/verify-debian-source.sh $S/debian/$DEBSRC "$(img buster)"
+rm -rf $S/debian/debian; tar xJf $S/debian/$DEBSRC -C $S/debian
+export SOURCE_DATE_EPOCH=$(date -u -d "$(tar xzOf $S/nginx-$NV.tar.gz nginx-$NV/CHANGES | grep -m1 "Changes with" | sed 's/.* \([0-9]\+ [A-Za-z]\+ [0-9]\+\)$/\1/')" +%s)
+echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH ($(date -u -d @$SOURCE_DATE_EPOCH +%F))"
+
 # apt in old releases speaks plain HTTP only; relay http://127.0.0.1:8080 -> https://archive.debian.org
+# (apt still verifies the archive's GPG signatures, so the relay cannot alter packages unnoticed)
 if ! curl -fs -o /dev/null http://127.0.0.1:8080/debian/dists/buster/Release; then
   (setsid nohup python3 $S/proxy.py > $DIST/proxy.log 2>&1 < /dev/null &); sleep 2; fi
-run() { local img=$1 out=$2; shift 2; mkdir -p $out
-  docker run --rm --network host -v $S:/src:ro -v $out:/out debian/eol:$img bash "$@"; }
-repo() { local mk=$1 out=$2 dir=$3 name=$4; mkdir -p $dir
+
+# ---- one build: deps (root, network) -> committed builder image -> build (offline, non-root) ----
+build_one() { local c=$1 t=$2 script=$3 out=$4 name=nginx-lts-$2-$1
+  mkdir -p $out; chown 1000:1000 $out
+  docker rm -f $name >/dev/null 2>&1 || true
+  docker run --name $name --network host -e PHASE=deps -v $S:/src:ro "$(img $c)" bash /src/$script $c
+  docker commit $name nginx-lts-builder:$t-$c >/dev/null; docker rm $name >/dev/null
+  docker run --rm --network none --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
+    --read-only --tmpfs /tmp:rw,exec,size=6g -e HOME=/tmp -e PHASE=build -e SOURCE_DATE_EPOCH \
+    -v $S:/src:ro -v $out:/out nginx-lts-builder:$t-$c bash /src/$script $c; }
+# run the three releases in parallel and fail if any of them fails
+parallel_builds() { local t=$1 script=$2 out=$3 pids=() c rc=0
+  for c in $RELEASES; do build_one $c $t $script $out > $DIST/$t-$c.log 2>&1 & pids+=($!); done
+  for i in 0 1 2; do if ! wait ${pids[$i]}; then echo "BUILD FAILED: $t ${RELEASES_ARR[$i]} (see dist/$t-${RELEASES_ARR[$i]}.log)" >&2; rc=1; fi; done
+  return $rc; }
+RELEASES_ARR=($RELEASES)
+det_tar() { tar --sort=name --mtime=@$SOURCE_DATE_EPOCH --owner=0 --group=0 --numeric-owner -C "$1" "${@:3}" -cf - | gzip -9n > "$2"; }
+repo() { local mk=$1 out=$2 dir=$3 name=$4; rm -rf $dir; mkdir -p $dir
   for c in $RELEASES; do for st in fetch index; do
-    docker run --rm --network host -v $S:/src:ro -v $out:/out:ro -v $dir:/repo debian/eol:$c bash /src/$mk $c $st | tail -1; done
-    tar czf $DIST/$name-$c.tar.gz -C $dir --transform "s|^|$name/|" dists/$c pool/$c; done; }
+    docker run --rm --network host -e SOURCE_DATE_EPOCH -v $S:/src:ro -v $out:/out:ro -v $dir:/repo "$(img $c)" bash /src/$mk $c $st | tail -1; done
+    det_tar $dir $DIST/$name-$c.tar.gz --transform "s|^|$name/|" dists/$c pool/$c; done; }
+
 for t in $TARGETS; do
   case $t in
-    org)    for c in $RELEASES; do run $c $DIST/org /src/org/build.sh $c > $DIST/org-$c.log 2>&1 & done; wait
-            repo org/mkrepo.sh $DIST/org $DIST/repo nginx-repo ;;
-    single) for c in $RELEASES; do run $c $DIST/single /src/org/build-single.sh $c > $DIST/single-$c.log 2>&1 & done; wait ;;
-    lite)   for c in $RELEASES; do run $c $DIST/lite /src/lite/build-lite.sh $c > $DIST/lite-$c.log 2>&1 & done; wait ;;
-    debian) for c in $RELEASES; do run $c $DIST/debian /src/debian/build-debian.sh $c > $DIST/debian-$c.log 2>&1 & done; wait
-            repo debian/mkrepo-debian.sh $DIST/debian $DIST/repo-debian nginx-debian-repo ;;
+    org)    parallel_builds org org/build.sh $DIST/org;  repo org/mkrepo.sh $DIST/org $DIST/repo nginx-repo ;;
+    single) parallel_builds single org/build-single.sh $DIST/single ;;
+    lite)   parallel_builds lite lite/build-lite.sh $DIST/lite ;;
+    debian) parallel_builds debian debian/build-debian.sh $DIST/debian; repo debian/mkrepo-debian.sh $DIST/debian $DIST/repo-debian nginx-debian-repo ;;
     *) echo "unknown target $t" >&2; exit 1 ;;
   esac
 done
-ls -la $DIST
+(cd $DIST && find . -maxdepth 2 \( -name '*.deb' -o -name '*.tar.gz' \) ! -path './repo*' | sort | xargs sha256sum > SHA256SUMS)
+echo "done: $(wc -l < $DIST/SHA256SUMS) files, see dist/SHA256SUMS"
