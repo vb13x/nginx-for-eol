@@ -1,16 +1,16 @@
 # nginx-lts: nginx 1.30.8 для Debian 8 / 9 / 10 (amd64)
 
 Свіжий nginx (1.30.8, stable з nginx.org, підпис перевірено) зібраний для старих Debian: 8 jessie, 9 stretch, 10 buster.
-Готові пакети лежать у [Releases](../../releases). У git тільки скрипти збірки.
+Готові пакети лежать у каталозі [`packages/`](packages/), контрольні суми в `packages/SHA256SUMS`.
 
-## Що є в релізі
+## Що є в `packages/`
 
 | Файл | Що це |
 |---|---|
-| `nginx-repo-<реліз>.tar.gz` | apt-репозиторій за схемою nginx.org: `nginx` + `nginx-module-*` + `nginx-dbg`, із залежностями (`deps`) для встановлення без інтернету |
-| `nginx-debian-repo-<реліз>.tar.gz` | apt-репозиторій за схемою Debian: `nginx-common`, `nginx-core`, `nginx-light`, `nginx-full`, `nginx`, `libnginx-mod-*`, із залежностями |
-| `nginx_1.30.8-1~<реліз>_amd64.deb` | один пакет «все в одному» |
-| `nginx-lite*_1.30.8-1~<реліз>_amd64.deb` | полегшена збірка та її додаткові модулі |
+| `repo-org/nginx-repo-<реліз>.tar.gz` | apt-репозиторій за схемою nginx.org: `nginx` + `nginx-module-*` + `nginx-dbg`, із залежностями (`deps`) для встановлення без інтернету |
+| `repo-debian/nginx-debian-repo-<реліз>.tar.gz` | apt-репозиторій за схемою Debian: `nginx-common`, `nginx-core`, `nginx-light`, `nginx-full`, `nginx`, `libnginx-mod-*`, із залежностями |
+| `standalone/nginx_1.30.8-1~<реліз>_amd64.deb` | один пакет «все в одному» |
+| `lite/nginx-lite*_1.30.8-1~<реліз>_amd64.deb` | полегшена збірка та її додаткові модулі |
 | `SHA256SUMS` | контрольні суми |
 
 ## Збірка
