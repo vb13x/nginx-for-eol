@@ -20,6 +20,7 @@
 ```sh
 ./build-all.sh                 # усе
 ./build-all.sh debian lite     # лише вибрані: org, single, lite, debian
+./build-all.sh --sign-key KEYID debian   # з підписом репозиторію, див. нижче
 ```
 
 Результат з'явиться в `dist/` разом з `SHA256SUMS` і `BUILDINFO-*.txt` (nginx -V та версії build-залежностей).
@@ -56,7 +57,7 @@ apt-get install nginx-module-geoip nginx-module-xslt nginx-module-image-filter  
 ```
 
 Для jessie / buster замініть `stretch` на `jessie` / `buster`. Каталог `nginx-repo` можна також віддавати по HTTP
-(`deb [trusted=yes] http://ваш-сервер/nginx-repo stretch main deps`). Репозиторій не підписаний, звідси `[trusted=yes]`.
+(`deb [trusted=yes] http://ваш-сервер/nginx-repo stretch main deps`). Архіви не підписані, звідси `[trusted=yes]`; як підписати своїм ключем, див. [Підпис репозиторію](#підпис-репозиторію-замість-trustedyes).
 
 ## Примітки
 
@@ -115,3 +116,121 @@ apt-get dist-upgrade             # або оновлення штатного ng
 - Немає `nginx-extras` (lua, nchan, perl тощо).
 - Модуль http-geoip2 підправлений під nginx ≥ 1.23. На Debian 8 бібліотека libmaxminddb узята з jessie-backports (є в `deps`).
 - Як і в штатному Debian, сайт за замовчуванням слухає `[::]:80`: на сервері без IPv6 приберіть цей рядок.
+
+## Підпис репозиторію (замість `[trusted=yes]`)
+
+Готові архіви в `packages/` не підписані. Підписати репозиторій можна власним GPG-ключем: тоді клієнти
+перевіряють `Release` (а через нього SHA256 кожного `Packages` і кожного `.deb`) і `[trusted=yes]` не потрібен.
+
+**Що саме підписується.** Лише файл `dists/<реліз>/Release`: у ньому SHA256 (а також MD5/SHA1 для сумісності)
+файлів `Packages`/`Packages.gz`, а в `Packages` записано SHA256 кожного `.deb`. Тобто підпис одного `Release`
+захищає весь ланцюжок. Самі `.deb` окремо не підписуються (як і в Debian). З'являються три файли:
+
+| Файл | Як створюється | Хто читає |
+|---|---|---|
+| `dists/<реліз>/InRelease` | `gpg --clearsign` (Release з вбудованим підписом) | apt на всіх трьох релізах, у першу чергу |
+| `dists/<реліз>/Release.gpg` | `gpg -abs` (окремий підпис до `Release`) | запасний варіант для старого apt |
+| `key.gpg` у корені репо | `gpg --export` (лише **публічний** ключ) | кладеться на клієнти |
+
+Хеш підпису SHA256 (`--digest-algo SHA256`). Після створення обидва підписи перевіряються `gpgv` проти
+експортованого `key.gpg`, тобто так само, як це зробить apt.
+
+### Ключ
+
+Скрипти **не створюють, не зберігають і не копіюють приватний ключ**: використовується ключ, який уже є у вашому
+`~/.gnupg` (або `$GNUPGHOME`), пароль запитує gpg-agent як зазвичай. Приватний ключ краще тримати на машині,
+де ви підписуєте (або на смарткартці/YubiKey), а не на сервері з репозиторієм і не в git.
+
+Для Debian 8 потрібен **RSA**-ключ: gpgv 1.4 у jessie не перевіряє ed25519 (скрипт відмовиться підписувати jessie
+таким ключем). Створити ключ (один раз, на своїй машині):
+```sh
+gpg --quick-gen-key "nginx-lts repo <you@example.com>" rsa4096 sign 5y
+gpg --list-secret-keys --keyid-format long      # KEYID або відбиток
+```
+
+### Як підписати
+
+```sh
+./build-all.sh --sign-key KEYID debian           # або: SIGN_KEY=KEYID ./build-all.sh
+```
+`--sign-key` підписує обидва репозиторії (`org` і `debian`), кладе `key.gpg` у кожен `.tar.gz`. Ключ перевіряється
+на початку, а не після збірки. Під `sudo`, якщо в root немає ключа, gpg запускається від `$SUDO_USER`.
+Без `--sign-key` усе як раніше: репозиторій не підписаний.
+
+Підписати вже зібраний або розпакований репозиторій:
+```sh
+scripts/sign-repo.sh KEYID /opt/nginx-debian-repo                                # усі dists/*
+scripts/debian/mkrepo-debian.sh buster sign --sign-key KEYID --repo /opt/nginx-debian-repo   # один реліз
+```
+Крок `index` (перегенерація `Release`) видаляє старі `InRelease`/`Release.gpg`, бо вони вже не відповідають
+новому `Release`: після оновлення пакетів репозиторій треба підписати знову.
+
+### Клієнти
+
+Покладіть `key.gpg` на сервер (з архіву, `scp` або `wget http://repo.example.com/nginx-debian-repo/key.gpg`) і
+**перевірте відбиток** (`gpg --show-keys key.gpg` на своїй машині) перед тим, як довіряти йому.
+
+Debian 8 jessie:
+```sh
+apt-key add key.gpg                     # або: cp key.gpg /etc/apt/trusted.gpg.d/nginx-lts.gpg
+echo "deb http://repo.example.com/nginx-debian-repo jessie main deps" > /etc/apt/sources.list.d/nginx-lts.list
+apt-get update
+```
+
+Debian 9 stretch / 10 buster (тут `apt-key add` без пакета `gnupg` не працює, а в мінімальній системі його немає;
+`signed-by` обмежує ключ лише цим репозиторієм):
+```sh
+cp key.gpg /usr/share/keyrings/nginx-lts.gpg
+echo "deb [signed-by=/usr/share/keyrings/nginx-lts.gpg] http://repo.example.com/nginx-debian-repo buster main deps" \
+  > /etc/apt/sources.list.d/nginx-lts.list
+apt-get update
+```
+(`apt-key add key.gpg` теж працює, якщо встановлено `gnupg`; `cp key.gpg /etc/apt/trusted.gpg.d/nginx-lts.gpg` теж.)
+
+Без підпису, як раніше: `deb [trusted=yes] http://repo.example.com/nginx-debian-repo buster main deps`
+(або `file:/opt/nginx-debian-repo`). `[trusted=yes]` працює і з підписаним репо, але тоді підпис не перевіряється.
+
+Перевірено в контейнерах jessie (apt 1.0.9, gpgv 1.4.18), stretch (apt 1.4.11) і buster (apt 1.8.2) для
+`http://` і `file:`: без ключа `apt-get update` дає `NO_PUBKEY` і встановлення відмовляє; з `apt-key add` (jessie),
+`trusted.gpg.d` і `signed-by` (stretch/buster) оновлення без попереджень і пакети ставляться.
+
+### Хостинг по HTTP
+
+apt у jessie не вміє HTTPS без `apt-transport-https` (у stretch теж потрібен цей пакет), а сертифікати та OpenSSL
+там застарілі, тому найпростіше віддавати репозиторій по **звичайному HTTP**. Цілісність при цьому забезпечує підпис:
+підмінений `.deb` або `Packages` apt відкине. HTTP не приховує, які пакети ви качаєте, але для публічних пакетів це не страшно.
+Саме тому на HTTP варто підписувати, а не ставити `[trusted=yes]`.
+
+Віддати можна будь-яким веб-сервером, достатньо статичних файлів. Наприклад nginx:
+```nginx
+server {
+    listen 80;
+    server_name repo.example.com;
+    root /srv/apt;               # /srv/apt/nginx-debian-repo/{dists,pool,key.gpg}
+    location / { autoindex off; }
+}
+```
+
+**Cloudflare R2 зі своїм доменом** (не перевірялося з цього середовища, налаштування за документацією Cloudflare):
+1. Створіть bucket, у *Settings → Public access → Custom Domains* підключіть домен, наприклад `repo.example.com`
+   (домен має бути в Cloudflare). Адреса `*.r2.dev` для продакшну не призначена, використовуйте свій домен.
+2. Перевірте, що **Always Use HTTPS** (*SSL/TLS → Edge Certificates*, діє на всю зону) вимкнено або для
+   `repo.example.com` зроблено виняток правилом. Інакше Cloudflare відповість на `http://` редиректом на `https://`, і старий apt не
+   оновиться. HSTS для цього домену теж не вмикайте.
+3. Кешування: файли в `pool/` не змінюються, а `dists/` змінюються при кожному оновленні. Додайте Cache Rule
+   «Bypass cache» (або короткий TTL) для `/*/dists/*` і `key.gpg`, інакше клієнти можуть отримати новий `InRelease`
+   і старий `Packages` (`Hash Sum mismatch`).
+4. Завантаження (S3 API, ключі з *R2 → Manage API tokens*), спершу `pool/`, потім `dists/`, щоб клієнти не побачили
+   `Packages` з пакетами, яких ще немає:
+   ```sh
+   export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+   E=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+   aws s3 sync nginx-debian-repo/pool  s3://BUCKET/nginx-debian-repo/pool  --endpoint-url $E
+   aws s3 sync nginx-debian-repo/dists s3://BUCKET/nginx-debian-repo/dists --endpoint-url $E --delete
+   aws s3 cp   nginx-debian-repo/key.gpg s3://BUCKET/nginx-debian-repo/key.gpg --endpoint-url $E
+   ```
+   (`rclone sync` з remote типу `s3`, provider `Cloudflare` теж підходить.)
+5. На клієнтах: `deb [signed-by=/usr/share/keyrings/nginx-lts.gpg] http://repo.example.com/nginx-debian-repo buster main deps`.
+
+Перевірка з клієнта: `wget -S -O /dev/null http://repo.example.com/nginx-debian-repo/dists/jessie/InRelease`
+має дати `200 OK`, а не `301`.
