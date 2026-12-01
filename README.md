@@ -154,7 +154,7 @@ apt-get dist-upgrade             # або оновлення штатного ng
 Для Debian 8 потрібен **RSA**-ключ: gpgv 1.4 у jessie не перевіряє ed25519 (скрипт відмовиться підписувати jessie
 таким ключем). Створити ключ (один раз, на своїй машині):
 ```sh
-gpg --quick-gen-key "nginx-lts repo <you@example.com>" rsa4096 sign 5y
+gpg --quick-gen-key "nginx-for-eol repo <you@example.com>" rsa4096 sign 5y
 gpg --list-secret-keys --keyid-format long      # KEYID або відбиток
 ```
 
@@ -182,20 +182,20 @@ scripts/debian/mkrepo-debian.sh buster sign --sign-key KEYID --repo /opt/nginx-d
 
 Debian 8 jessie:
 ```sh
-apt-key add key.gpg                     # або: cp key.gpg /etc/apt/trusted.gpg.d/nginx-lts.gpg
-echo "deb http://repo.example.com/nginx-debian-repo jessie main deps" > /etc/apt/sources.list.d/nginx-lts.list
+apt-key add key.gpg                     # або: cp key.gpg /etc/apt/trusted.gpg.d/nginx-for-eol.gpg
+echo "deb http://repo.example.com/nginx-debian-repo jessie main deps" > /etc/apt/sources.list.d/nginx-for-eol.list
 apt-get update
 ```
 
 Debian 9 stretch / 10 buster (тут `apt-key add` без пакета `gnupg` не працює, а в мінімальній системі його немає;
 `signed-by` обмежує ключ лише цим репозиторієм):
 ```sh
-cp key.gpg /usr/share/keyrings/nginx-lts.gpg
-echo "deb [signed-by=/usr/share/keyrings/nginx-lts.gpg] http://repo.example.com/nginx-debian-repo buster main deps" \
-  > /etc/apt/sources.list.d/nginx-lts.list
+cp key.gpg /usr/share/keyrings/nginx-for-eol.gpg
+echo "deb [signed-by=/usr/share/keyrings/nginx-for-eol.gpg] http://repo.example.com/nginx-debian-repo buster main deps" \
+  > /etc/apt/sources.list.d/nginx-for-eol.list
 apt-get update
 ```
-(`apt-key add key.gpg` теж працює, якщо встановлено `gnupg`; `cp key.gpg /etc/apt/trusted.gpg.d/nginx-lts.gpg` теж.)
+(`apt-key add key.gpg` теж працює, якщо встановлено `gnupg`; `cp key.gpg /etc/apt/trusted.gpg.d/nginx-for-eol.gpg` теж.)
 
 Без підпису, як раніше: `deb [trusted=yes] http://repo.example.com/nginx-debian-repo buster main deps`
 (або `file:/opt/nginx-debian-repo`). `[trusted=yes]` працює і з підписаним репо, але тоді підпис не перевіряється.
@@ -240,7 +240,7 @@ server {
    aws s3 cp   nginx-debian-repo/key.gpg s3://BUCKET/nginx-debian-repo/key.gpg --endpoint-url $E
    ```
    (`rclone sync` з remote типу `s3`, provider `Cloudflare` теж підходить.)
-5. На клієнтах: `deb [signed-by=/usr/share/keyrings/nginx-lts.gpg] http://repo.example.com/nginx-debian-repo buster main deps`.
+5. На клієнтах: `deb [signed-by=/usr/share/keyrings/nginx-for-eol.gpg] http://repo.example.com/nginx-debian-repo buster main deps`.
 
 Перевірка з клієнта: `wget -S -O /dev/null http://repo.example.com/nginx-debian-repo/dists/jessie/InRelease`
 має дати `200 OK`, а не `301`.
