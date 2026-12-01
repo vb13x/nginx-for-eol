@@ -1,4 +1,4 @@
-# nginx-lts: nginx 1.30.8 для Debian 8 / 9 / 10 (amd64)
+# nginx-for-eol: nginx 1.30.8 для Debian 8 / 9 / 10 (amd64)
 
 Свіжий nginx (1.30.8, stable з nginx.org, підпис перевірено) зібраний для старих Debian: 8 jessie, 9 stretch, 10 buster.
 Готові пакети лежать у каталозі [`packages/`](packages/), контрольні суми в `packages/SHA256SUMS`.
