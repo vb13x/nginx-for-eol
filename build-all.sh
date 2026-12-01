@@ -44,14 +44,14 @@ if ! curl -fs -o /dev/null http://127.0.0.1:8080/debian/dists/buster/Release; th
   (setsid nohup python3 $S/proxy.py > $DIST/proxy.log 2>&1 < /dev/null &); sleep 2; fi
 
 # ---- one build: deps (root, network) -> committed builder image -> build (offline, non-root) ----
-build_one() { local c=$1 t=$2 script=$3 out=$4 name=nginx-lts-$2-$1
+build_one() { local c=$1 t=$2 script=$3 out=$4 name=nginx-for-eol-$2-$1
   mkdir -p $out; chown 1000:1000 $out
   docker rm -f $name >/dev/null 2>&1 || true
   docker run --name $name --network host -e PHASE=deps -v $S:/src:ro "$(img $c)" bash /src/$script $c
-  docker commit $name nginx-lts-builder:$t-$c >/dev/null; docker rm $name >/dev/null
+  docker commit $name nginx-for-eol-builder:$t-$c >/dev/null; docker rm $name >/dev/null
   docker run --rm --network none --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
     --read-only --tmpfs /tmp:rw,exec,size=6g -e HOME=/tmp -e PHASE=build -e SOURCE_DATE_EPOCH \
-    -v $S:/src:ro -v $out:/out nginx-lts-builder:$t-$c bash /src/$script $c; }
+    -v $S:/src:ro -v $out:/out nginx-for-eol-builder:$t-$c bash /src/$script $c; }
 # run the three releases in parallel and fail if any of them fails
 parallel_builds() { local t=$1 script=$2 out=$3 pids=() c rc=0
   for c in $RELEASES; do build_one $c $t $script $out > $DIST/$t-$c.log 2>&1 & pids+=($!); done
