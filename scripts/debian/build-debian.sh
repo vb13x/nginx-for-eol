@@ -1,11 +1,15 @@
 #!/bin/bash
 # Debian-style nginx packages (bullseye packaging scheme) for an old Debian release.
 # Runs inside debian/eol:<codename>. /src = scripts/ (nginx tarball, extracted Debian debian/ dir), /out = output.
+# OSSL=<version> (e.g. 3.5.10): TLS 1.3 variant for jessie/stretch. OpenSSL from /src/openssl-$OSSL.tar.gz is
+# compiled into nginx statically (--with-openssl), versions get a "+tls13" marker: 1.30.8-1+tls13~debNu1
+# (newer than 1.30.8-1~debNu1), and the module ABI is separate so plain and tls13 packages never mix.
 set -euo pipefail
 . /src/lib.sh
 C=$1; CODENAME=$1; NV=1.30.8
 case $C in jessie) DN=8;; stretch) DN=9;; buster) DN=10;; esac
-VER=$NV-1~deb${DN}u1; ABI=nginx-abi-$NV-1
+OSSL=${OSSL:-}; TAG=; [ -z "$OSSL" ] || TAG=+tls13
+VER=$NV-1$TAG~deb${DN}u1; ABI=nginx-abi-$NV-1$TAG
 # PHASE=deps: install build deps as root with network (signatures verified by apt).
 # PHASE=build: compile/package, run by build-all.sh offline as a non-root user. Default: both.
 PHASE=${PHASE:-all}
@@ -19,12 +23,14 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q 2>&1 | tee /tmp/apt-update.log
 if grep -qE "NO_PUBKEY|not signed|KEYEXPIRED|BADSIG|GPG error|EXPKEYSIG" /tmp/apt-update.log; then echo "APT signature check failed" >&2; exit 1; fi
 apt-get install -y -q --no-install-recommends build-essential dpkg-dev fakeroot patch \
-  libpcre3-dev zlib1g-dev libssl-dev libxslt1-dev libxml2-dev libgd-dev libgeoip-dev \
+  libpcre3-dev zlib1g-dev $([ -n "$OSSL" ] && echo perl || echo libssl-dev) libxslt1-dev libxml2-dev libgd-dev libgeoip-dev \
   libpam0g-dev libexpat1-dev libmaxminddb-dev
 fi
 if [ "$PHASE" = deps ]; then exit 0; fi
 DEB=/src/debian/debian; W=/tmp/work; rm -rf $W; mkdir -p $W /out; cd $W
 tar xzf /src/nginx-$NV.tar.gz; mv nginx-$NV src
+SSLOPT=(); if [ -n "$OSSL" ]; then tar xzf /src/openssl-$OSSL.tar.gz
+  SSLOPT=(--with-openssl=$W/openssl-$OSSL --with-openssl-opt="no-module no-docs no-tests no-ui-console no-legacy -fPIC --openssldir=/usr/lib/ssl"); fi
 (cd src && patch -p1 < $DEB/patches/0002-Make-sure-signature-stays-the-same-in-all-nginx-buil.patch)
 # third-party modules shipped in Debian's source package + their Debian patches
 cp -a $DEB/modules mods
@@ -41,7 +47,7 @@ COMMON=(--with-cc-opt="$CFL" --with-ld-opt="$LDF" --prefix=/usr/share/nginx --co
  --http-scgi-temp-path=/var/lib/nginx/scgi --http-uwsgi-temp-path=/var/lib/nginx/uwsgi
  --with-compat --with-debug --with-pcre-jit --with-http_ssl_module --with-http_stub_status_module
  --with-http_realip_module --with-http_auth_request_module --with-http_v2_module --with-http_dav_module
- --with-http_slice_module --with-threads)
+ --with-http_slice_module --with-threads ${SSLOPT[@]+"${SSLOPT[@]}"})
 LIGHT=(--with-http_gzip_static_module --without-http_browser_module --without-http_geo_module
  --without-http_limit_req_module --without-http_limit_conn_module --without-http_memcached_module
  --without-http_referer_module --without-http_split_clients_module --without-http_userid_module)
@@ -60,7 +66,8 @@ build() { if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then find "$1" -exec touch -h -d @
 strip_bin() { strip --strip-unneeded --remove-section=.comment --remove-section=.note "$1"; }
 desc_head=' Nginx ("engine X") is a high-performance web and reverse proxy server
  created by Igor Sysoev. This is nginx '"$NV"' from nginx.org, packaged with
- the Debian packaging layout for Debian '"$DN"' ('"$C"').'
+ the Debian packaging layout for Debian '"$DN"' ('"$C"').'"${OSSL:+
+ OpenSSL $OSSL is built in statically (TLS 1.3, ALPN); the system libssl is not used.}"
 ctl() { # dir pkg arch "extra fields" "short desc" [long]
   local d=$1 p=$2 a=$3 f=$4 s=$5 l=${6:-}
   { echo "Package: $p"; echo "Source: nginx"; echo "Version: $VER"; echo "Architecture: $a"
@@ -186,8 +193,8 @@ Provides: httpd, httpd-cgi, nginx" "nginx web/proxy server (standard version wit
 meta nginx "Depends: $(r nginx-core) | $(r nginx-full) | $(r nginx-light) | $(r nginx-extras), $(g nginx-core) | $(g nginx-full) | $(g nginx-light) | $(g nginx-extras)" \
  "small, powerful, scalable web/proxy server" " This is a dependency package to install either nginx-core (by default),
  nginx-full, nginx-light or nginx-extras."
-ls /out/*~deb${DN}u1* | wc -l
+ls /out/*$TAG~deb${DN}u1* | wc -l
 # build record: toolchain/library versions and nginx -V of every binary
-{ echo "variant: debian  release: $CODENAME"; echo "SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-unset}"; echo; \
+{ echo "variant: debian$TAG  release: $CODENAME${OSSL:+  openssl: $OSSL}"; echo "SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:-unset}"; echo; \
   for b in $(find /tmp/work -path '*objs/nginx' -type f -o -path '*/usr/sbin/nginx' -type f | sort); do echo "== $b"; $b -V 2>&1; echo; done; \
-  echo "== build dependencies"; dpkg-query -W -f '${Package} ${Version}\n'; } > /out/BUILDINFO-debian-$CODENAME.txt
+  echo "== build dependencies"; dpkg-query -W -f '${Package} ${Version}\n'; } > /out/BUILDINFO-debian${TAG:+-tls13}-$CODENAME.txt

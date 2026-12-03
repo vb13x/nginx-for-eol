@@ -21,6 +21,8 @@
 | `repo-debian/nginx-debian-repo-<реліз>.tar.gz` | apt-репозиторій за схемою Debian: `nginx-common`, `nginx-core`, `nginx-light`, `nginx-full`, `nginx`, `libnginx-mod-*`, із залежностями |
 | `standalone/nginx_1.30.8-1~<реліз>_amd64.deb` | один пакет «все в одному» |
 | `lite/nginx-lite*_1.30.8-1~<реліз>_amd64.deb` | полегшена збірка та її додаткові модулі |
+| `tls13/standalone/nginx_1.30.8-1+tls13~<реліз>_amd64.deb` | Debian 8/9: «все в одному» з TLS 1.3 (OpenSSL 3.5 вбудовано), див. [TLS 1.3](#tls-13-для-debian-8-і-9) |
+| `tls13/repo-debian/nginx-debian-repo-tls13-<реліз>.tar.gz` | Debian 8/9: apt-репозиторій за схемою Debian з TLS 1.3 |
 | `SHA256SUMS` | контрольні суми |
 
 ## Збірка
@@ -30,6 +32,7 @@
 ```sh
 ./build-all.sh                 # усе
 ./build-all.sh debian lite     # лише вибрані: org, single, lite, debian
+./build-all.sh single-tls13 debian-tls13   # TLS 1.3 для jessie/stretch (не входить у «усе»)
 ```
 
 Результат з'явиться в `dist/` разом з `SHA256SUMS` і `BUILDINFO-*.txt` (nginx -V та версії build-залежностей).
@@ -125,3 +128,41 @@ apt-get dist-upgrade             # або оновлення штатного ng
 - Немає `nginx-extras` (lua, nchan, perl тощо).
 - Модуль http-geoip2 підправлений під nginx ≥ 1.23. На Debian 8 бібліотека libmaxminddb узята з jessie-backports (є в `deps`).
 - Як і в штатному Debian, сайт за замовчуванням слухає `[::]:80`: на сервері без IPv6 приберіть цей рядок.
+
+## TLS 1.3 для Debian 8 і 9
+
+Системний OpenSSL у jessie (1.0.1t) і stretch (1.1.0l) не вміє TLS 1.3, а jessie ще й ALPN (тому браузери там не
+використовують HTTP/2). Для цих двох релізів є окремі збірки, у які статично вбудовано **OpenSSL 3.5.10 LTS**
+(`--with-openssl`, підпис тарбола перевіряється ключем із `scripts/keys-openssl/`). Системний libssl не використовується.
+Усі пакети мають примітку `+tls13` у версії й назві файлу: `1.30.8-1+tls13~jessie`, `1.30.8-1+tls13~deb8u1` тощо.
+Такі версії вищі за `1.30.8-1~…`, тож звичайні збірки оновлюються на них.
+
+| Файл | Що це |
+|---|---|
+| `packages/tls13/standalone/nginx_1.30.8-1+tls13~<реліз>_amd64.deb` | «все в одному», як `standalone/`, плюс HTTP/3 |
+| `packages/tls13/repo-debian/nginx-debian-repo-tls13-<реліз>.tar.gz` | схема Debian: `nginx-common`, `nginx-core`, `nginx-light`, `nginx-full`, `nginx`, усі 15 `libnginx-mod-*`, плюс `deps` |
+
+У репозиторії модулі зібрані разом із тим самим бінарником і мають окремий ABI (`nginx-abi-1.30.8-1+tls13`), тож
+модулі зі звичайного репозиторію з ними не змішаються.
+
+```sh
+tar xzf nginx-debian-repo-tls13-stretch.tar.gz -C /opt      # -> /opt/nginx-debian-repo-tls13
+echo "deb [trusted=yes] file:/opt/nginx-debian-repo-tls13 stretch main deps" > /etc/apt/sources.list.d/nginx-tls13.list
+apt-get update
+apt-get dist-upgrade       # штатний nginx або 1.30.8-1~deb9u1 -> 1.30.8-1+tls13~deb9u1
+```
+
+Перевірено в контейнерах jessie і stretch:
+- чисте встановлення `nginx`, `nginx-full`, `nginx-light` (`scripts/debian/test-debian.sh <реліз> clean`);
+- `dist-upgrade` зі штатного Debian nginx-full (`… upgrade`) і з `1.30.8-1~debNu1` (`scripts/debian/test-debian-tls13.sh`):
+  усі 16 пакетів стали `+tls13`, `nginx -t` з 13 модулями проходить;
+- клієнт OpenSSL 3 з хоста: TLS 1.3 + ALPN h2 на http, TLS 1.3 у stream-ssl; TLS 1.2 також працює, а системний
+  curl (OpenSSL 1.0.x) підключається по TLS 1.2;
+- standalone-пакет: `scripts/org/test-tls13.sh`.
+
+Примітки:
+- OpenSSL читає системний `/etc/ssl/openssl.cnf` і `/etc/ssl/certs` (`--openssldir=/usr/lib/ssl`).
+- Оновлення безпеки OpenSSL від Debian на ці пакети не діють: з новим релізом OpenSSL 3.5.x змініть `OSSL` у `build-all.sh`,
+  рядок у `scripts/sources.sha256` і перезберіть.
+- HTTP/3 (`listen … quic`) у standalone: конфіг приймається, реальним HTTP/3-клієнтом не перевірявся.
+- Для buster окремої збірки немає: там уже OpenSSL 1.1.1n з TLS 1.3.

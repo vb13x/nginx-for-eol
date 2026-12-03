@@ -2,3 +2,4 @@ dist/
 scripts/nginx-*.tar.gz
 scripts/debian/debian/
 scripts/debian/*.tar.xz
+scripts/openssl-*.tar.gz
