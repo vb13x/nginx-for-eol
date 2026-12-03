@@ -22,3 +22,7 @@ ce6d165a643b3949c27b4181c3c2f4cfe10871f805bdbf968a65ac15e8869e2e  lite/nginx-lit
 90d891f117c0958d03aab3a572307e4628ca7d1db5f08589da00d4eb09cf5cdf  repo-org/nginx-repo-buster.tar.gz
 1e102d92ef21090f4f86082059455b25bcb6e3a9f0cf0eb26c8948dba09fd913  repo-org/nginx-repo-jessie.tar.gz
 39a7f0bb02237b02158f4711dd6d6128bf40a8c404602dca4029cce3b9b3f80c  repo-org/nginx-repo-stretch.tar.gz
+cb3b25d9ab6044817a1b2de90f0f9c97011d3f63cb61d28b968c07fd8789c423  tls13/standalone/nginx_1.30.8-1+tls13~jessie_amd64.deb
+9ddabb4baf3cab9fc597291f52f20e4dd8f77629b8c70b9f9b9855f713c74e4d  tls13/standalone/nginx_1.30.8-1+tls13~stretch_amd64.deb
+4a4b3bc727e12773c687ef1a647d166a20618e6a7504896de9d40c48cd661f0e  tls13/repo-debian/nginx-debian-repo-tls13-jessie.tar.gz
+06bb8a63fc8f408fc7b8cdc0053ffa90dee302f5e28ef0873c2dc152b353232a  tls13/repo-debian/nginx-debian-repo-tls13-stretch.tar.gz

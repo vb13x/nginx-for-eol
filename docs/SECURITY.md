@@ -59,6 +59,7 @@ build-залежностей записуються у `BUILDINFO-<варіан�
   з nginx.org (рядок `configure arguments` з бінарника):
   - у нас додатково: `--with-pcre-jit`, а також geoip, image_filter, xslt як динамічні модулі (офіційно вони теж є, але в окремих пакетах nginx-module-*);
   - `--with-http_v3_module` (HTTP/3) є лише в збірці для Debian 10: для QUIC потрібен OpenSSL 1.1.1+, на Debian 8 (1.0.1) і 9 (1.1.0) його немає.
+  - Виняток: TLS 1.3-збірки (`single-tls13`, `debian-tls13`) для Debian 8/9 мають вбудований OpenSSL 3.5 і HTTP/3 у standalone. Тарбол OpenSSL перевіряється за підписом (`scripts/keys-openssl/`, відбиток з `doc/fingerprints.txt` у тезі openssl-3.5.10) і за `sources.sha256`.
 - Повний `nginx -V` кожного бінарника записано в `BUILDINFO-*.txt`.
 - Патчі (лише схема Debian, `scripts/debian/build-debian.sh`):
   - `0002-Make-sure-signature-stays-the-same-in-all-nginx-buil.patch` з Debian: однаковий module signature в усіх
