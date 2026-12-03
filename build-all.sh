@@ -1,8 +1,11 @@
 #!/bin/bash
-# Rebuild everything with Docker: ./build-all.sh [org|single|lite|debian ...]   (default: all)
+# Rebuild everything with Docker: ./build-all.sh [--sign-key KEYID] [org|single|lite|debian ...]   (default: all)
 # TLS 1.3 variants for jessie/stretch (OpenSSL $OSSL built in, not part of the default):
 #   ./build-all.sh single-tls13 debian-tls13
 # Output: ./dist/. Needs Docker and HTTPS access to nginx.org and archive.debian.org.
+# --sign-key KEYID (or SIGN_KEY=KEYID): sign the apt repos (org, debian, debian-tls13) with a key from your own keyring;
+#   adds dists/<c>/InRelease + Release.gpg and the public key key.gpg to each repo tarball. Without it the
+#   repos are unsigned, as before. Under sudo, gpg runs as $SUDO_USER if root's keyring lacks the key.
 #
 # Supply chain / isolation:
 #  - nginx tarball: GPG signature checked against keys/ (pinned fingerprints) + pinned sha256
@@ -15,7 +18,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"; ROOT=$PWD; S=$ROOT/scripts; DIST=$ROOT/dist; NV=1.30.8
 DEBSRC=nginx_1.18.0-6.1+deb11u3.debian.tar.xz; OSSL=3.5.10
-RELEASES="jessie stretch buster"; TARGETS="${*:-org single lite debian}"
+RELEASES="jessie stretch buster"; SIGN_KEY=${SIGN_KEY:-}; ARGS=()
+while [ $# -gt 0 ]; do case $1 in --sign-key) SIGN_KEY=$2; shift 2 ;; --sign-key=*) SIGN_KEY=${1#*=}; shift ;; *) ARGS+=("$1"); shift ;; esac; done
+TARGETS="${ARGS[*]:-org single lite debian}"
+# check the signing key now, not after an hour of building
+if [ -n "$SIGN_KEY" ]; then export SIGN_KEY GPG=${GPG:-gpg}
+  if ! $GPG --list-secret-keys "$SIGN_KEY" >/dev/null 2>&1 && [ -n "${SUDO_USER:-}" ]; then GPG="sudo -u $SUDO_USER -H gpg"; fi
+  $GPG --list-secret-keys "$SIGN_KEY" >/dev/null 2>&1 || { echo "signing key $SIGN_KEY not found (gpg --list-secret-keys)" >&2; exit 1; }
+  echo "repos will be signed with $SIGN_KEY"; fi
 img() { awk -v c=$1 '$1==c{print $2}' $S/images.lock; }
 mkdir -p $DIST
 
@@ -59,7 +69,8 @@ det_tar() { tar --sort=name --mtime=@$SOURCE_DATE_EPOCH --owner=0 --group=0 --nu
 repo() { local mk=$1 out=$2 dir=$3 name=$4; rm -rf $dir; mkdir -p $dir
   for c in $RELEASES; do for st in fetch index; do
     docker run --rm --network host -e SOURCE_DATE_EPOCH -v $S:/src:ro -v $out:/out:ro -v $dir:/repo "$(img $c)" bash /src/$mk $c $st | tail -1; done
-    det_tar $dir $DIST/$name-$c.tar.gz --transform "s|^|$name/|" dists/$c pool/$c; done; }
+    local key=(); if [ -n "$SIGN_KEY" ]; then bash $S/debian/mkrepo-debian.sh $c sign --repo $dir; key=(key.gpg); fi
+    det_tar $dir $DIST/$name-$c.tar.gz --transform "s|^|$name/|" dists/$c pool/$c "${key[@]}"; done; }
 
 for t in $TARGETS; do
   case $t in
