@@ -21,7 +21,8 @@ while [ $# -gt 0 ]; do case $1 in
   --sign-key) SIGN_KEY=$2; shift 2 ;; --sign-key=*) SIGN_KEY=${1#*=}; shift ;;
   --repo) REPO=$2; shift 2 ;; --repo=*) REPO=${1#*=}; shift ;;
   *) echo "unknown option $1" >&2; exit 2 ;; esac; done
-case $C in jessie) DN=8;; stretch) DN=9;; buster) DN=10;; *) echo "unknown codename $C" >&2; exit 2;; esac
+case $C in jessie) DN=8;; stretch) DN=9;; buster) DN=10;; bullseye) DN=11;; *) echo "unknown codename $C" >&2; exit 2;; esac
+SEC=$C/updates; [ $DN -ge 11 ] && SEC=$C-security   # security suite name changed in bullseye
 
 sign() {
   local R=${REPO:-.} G=${GPG:-gpg} d rel
@@ -52,7 +53,7 @@ sign() {
 if [ "$STEP" = sign ]; then sign; exit 0; fi
 if [ -n "$SIGN_KEY" ]; then echo "--sign-key is used with the 'sign' step on the host, after 'index'" >&2; exit 2; fi
 
-printf 'deb http://127.0.0.1:8080/debian %s main\ndeb http://127.0.0.1:8080/debian-security %s/updates main\n' $C $C > /etc/apt/sources.list
+printf 'deb http://127.0.0.1:8080/debian %s main\ndeb http://127.0.0.1:8080/debian-security %s main\n' $C $SEC > /etc/apt/sources.list
 if [ $C = jessie ]; then echo "deb http://127.0.0.1:8080/debian jessie-backports main" >> /etc/apt/sources.list; fi
 rm -f /etc/apt/sources.list.d/*; echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
 POOL=/repo/pool/$C
