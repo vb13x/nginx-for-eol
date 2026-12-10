@@ -7,7 +7,9 @@
 set -euo pipefail
 . /src/lib.sh
 C=$1; CODENAME=$1; NV=1.30.8
-case $C in jessie) DN=8;; stretch) DN=9;; buster) DN=10;; esac
+case $C in jessie) DN=8;; stretch) DN=9;; buster) DN=10;; bullseye) DN=11;; esac
+# security suite: "<c>/updates" up to buster, "<c>-security" from bullseye on
+SEC=$C/updates; [ $DN -ge 11 ] && SEC=$C-security
 OSSL=${OSSL:-}; TAG=; [ -z "$OSSL" ] || TAG=+tls13
 VER=$NV-1$TAG~deb${DN}u1; ABI=nginx-abi-$NV-1$TAG
 # PHASE=deps: install build deps as root with network (signatures verified by apt).
@@ -15,7 +17,7 @@ VER=$NV-1$TAG~deb${DN}u1; ABI=nginx-abi-$NV-1$TAG
 PHASE=${PHASE:-all}
 if [ "$PHASE" != build ]; then
 MIRROR=http://127.0.0.1:8080
-printf 'deb %s/debian %s main\ndeb %s/debian-security %s/updates main\n' $MIRROR $C $MIRROR $C > /etc/apt/sources.list
+printf 'deb %s/debian %s main\ndeb %s/debian-security %s main\n' $MIRROR $C $MIRROR $SEC > /etc/apt/sources.list
 # jessie has libmaxminddb (GeoIP2) only in jessie-backports
 if [ $C = jessie ]; then echo "deb $MIRROR/debian jessie-backports main" >> /etc/apt/sources.list; fi
 rm -f /etc/apt/sources.list.d/*; printf 'Acquire::Check-Valid-Until "false";\nAPT::Get::AllowUnauthenticated "false";\n' > /etc/apt/apt.conf.d/99archive

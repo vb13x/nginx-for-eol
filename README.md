@@ -1,6 +1,7 @@
-# nginx-for-eol: nginx 1.30.8 для Debian 8 / 9 / 10 (amd64)
+# nginx-for-eol: nginx 1.30.8 для Debian 8 / 9 / 10 / 11 (amd64)
 
-Свіжий nginx (1.30.8, stable з nginx.org, підпис перевірено) зібраний для старих Debian: 8 jessie, 9 stretch, 10 buster.
+Свіжий nginx (1.30.8, stable з nginx.org, підпис перевірено) зібраний для старих Debian: 8 jessie, 9 stretch, 10 buster, 11 bullseye
+(Debian 11 лише в репозиторії за схемою Debian).
 Готові пакети лежать у каталозі [`packages/`](packages/), контрольні суми в `packages/SHA256SUMS`.
 
 > **Disclaimer**
@@ -112,8 +113,8 @@ systemd-юніт і logrotate узяті з офіційного Debian-паке
 | `nginx` | метапакет: ставить nginx-core (або залишає вже встановлений full/light) |
 | `libnginx-mod-*` | динамічні модулі; додатково є http-fancyindex і http-cache-purge |
 
-Версії мають вигляд `1.30.8-1~deb8u1` / `~deb9u1` / `~deb10u1`, тобто вищі за штатні Debian, тому `apt-get dist-upgrade`
-оновлює штатний nginx (nginx-full + nginx-common + libnginx-mod-*) на цей. Перевірено на Debian 8, 9, 10: оновлення поверх
+Версії мають вигляд `1.30.8-1~deb8u1` / `~deb9u1` / `~deb10u1` / `~deb11u1`, тобто вищі за штатні Debian, тому `apt-get dist-upgrade`
+оновлює штатний nginx (nginx-full + nginx-common + libnginx-mod-*) на цей. Перевірено на Debian 8, 9, 10, 11: оновлення поверх
 штатного nginx, `nginx -t` з усіма модулями, бінарне оновлення без зупинки (`/etc/init.d/nginx upgrade`).
 
 ```sh
@@ -125,6 +126,10 @@ apt-get dist-upgrade             # або оновлення штатного ng
 ```
 
 Примітки:
+- Debian 11 bullseye (`nginx-debian-repo-bullseye.tar.gz`, додано 2026-12-08): є лише в цій схемі (без nginx.org-схеми,
+  standalone і lite). OpenSSL системний 1.1.1w, тож TLS 1.3 і HTTP/2 (ALPN) працюють. Перевірено: нова установка
+  (nginx → nginx-full → nginx-light, purge) і `dist-upgrade` поверх штатного 1.18.0-6.1+deb11u8 з бінарним оновленням
+  без зупинки. Для bullseye security-репозиторій називається `bullseye-security` (а не `bullseye/updates`).
 - Не змішуйте з репозиторієм за схемою nginx.org (`nginx-repo-*`): у них однакові шляхи файлів.
 - Немає `nginx-extras` (lua, nchan, perl тощо).
 - Модуль http-geoip2 підправлений під nginx ≥ 1.23. На Debian 8 бібліотека libmaxminddb узята з jessie-backports (є в `deps`).
@@ -232,7 +237,7 @@ echo "deb http://repo.example.com/nginx-debian-repo jessie main deps" > /etc/apt
 apt-get update
 ```
 
-Debian 9 stretch / 10 buster (тут `apt-key add` без пакета `gnupg` не працює, а в мінімальній системі його немає;
+Debian 9 stretch / 10 buster / 11 bullseye (тут `apt-key add` без пакета `gnupg` не працює, а в мінімальній системі його немає;
 `signed-by` обмежує ключ лише цим репозиторієм):
 ```sh
 cp key.gpg /usr/share/keyrings/nginx-for-eol.gpg

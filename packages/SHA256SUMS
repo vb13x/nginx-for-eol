@@ -26,3 +26,4 @@ cb3b25d9ab6044817a1b2de90f0f9c97011d3f63cb61d28b968c07fd8789c423  tls13/standalo
 9ddabb4baf3cab9fc597291f52f20e4dd8f77629b8c70b9f9b9855f713c74e4d  tls13/standalone/nginx_1.30.8-1+tls13~stretch_amd64.deb
 4a4b3bc727e12773c687ef1a647d166a20618e6a7504896de9d40c48cd661f0e  tls13/repo-debian/nginx-debian-repo-tls13-jessie.tar.gz
 06bb8a63fc8f408fc7b8cdc0053ffa90dee302f5e28ef0873c2dc152b353232a  tls13/repo-debian/nginx-debian-repo-tls13-stretch.tar.gz
+e3b09a0d3806b38835a19d38318d2247e544797dca3a6fffd7a542ee1f362236  repo-debian/nginx-debian-repo-bullseye.tar.gz

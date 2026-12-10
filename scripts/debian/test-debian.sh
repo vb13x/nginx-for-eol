@@ -1,5 +1,6 @@
 # test-debian.sh <codename> clean|upgrade
 set -e; C=$1; MODE=$2; export DEBIAN_FRONTEND=noninteractive
+SEC=$C/updates; [ $C = bullseye ] && SEC=$C-security
 rm -f /etc/apt/sources.list.d/*
 # test kernel has no IPv6: block auto-start during install, drop [::] listens, then start by hand
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d
@@ -21,7 +22,7 @@ if [ $MODE = clean ]; then
   echo "[light] $(v)"; nginx -t 2>&1 | tail -1; svc start; exec 4<>/dev/tcp/127.0.0.1/8081; printf 'GET /e HTTP/1.0\r\n\r\n' >&4; tail -1 <&4; exec 4<&-
   apt-get purge -y -qq 'nginx*' 'libnginx-mod-*' >/dev/null 2>&1; echo "after purge: $(ls /etc/nginx 2>/dev/null | wc -l) files in /etc/nginx, running: $(pidof nginx || echo no)"
 else
-  printf 'deb http://127.0.0.1:8080/debian %s main\ndeb http://127.0.0.1:8080/debian-security %s/updates main\n' $C $C > /etc/apt/sources.list
+  printf 'deb http://127.0.0.1:8080/debian %s main\ndeb http://127.0.0.1:8080/debian-security %s main\n' $C $SEC > /etc/apt/sources.list
   apt-get update -qq 2>/dev/null; apt-get install -y -qq nginx iproute2 >/tmp/l 2>&1 || { tail /tmp/l; exit 1; }
   nov6; svc start; echo "[stock] $(v)"; hit; echo "stock pid $(cat /run/nginx.pid)"
   echo "$LOCAL" >> /etc/apt/sources.list; apt-get update -qq 2>/dev/null

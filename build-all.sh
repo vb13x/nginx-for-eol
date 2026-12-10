@@ -2,6 +2,7 @@
 # Rebuild everything with Docker: ./build-all.sh [--sign-key KEYID] [org|single|lite|debian ...]   (default: all)
 # TLS 1.3 variants for jessie/stretch (OpenSSL $OSSL built in, not part of the default):
 #   ./build-all.sh single-tls13 debian-tls13
+# The debian target covers jessie, stretch, buster and bullseye; org/single/lite cover jessie..buster.
 # Output: ./dist/. Needs Docker and HTTPS access to nginx.org and archive.debian.org.
 # --sign-key KEYID (or SIGN_KEY=KEYID): sign the apt repos (org, debian, debian-tls13) with a key from your own keyring;
 #   adds dists/<c>/InRelease + Release.gpg and the public key key.gpg to each repo tarball. Without it the
@@ -18,7 +19,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; ROOT=$PWD; S=$ROOT/scripts; DIST=$ROOT/dist; NV=1.30.8
 DEBSRC=nginx_1.18.0-6.1+deb11u3.debian.tar.xz; OSSL=3.5.10
-RELEASES="jessie stretch buster"; SIGN_KEY=${SIGN_KEY:-}; ARGS=()
+RELEASES="jessie stretch buster"; DEBIAN_RELEASES=${DEBIAN_RELEASES:-"$RELEASES bullseye"}; SIGN_KEY=${SIGN_KEY:-}; ARGS=()
 while [ $# -gt 0 ]; do case $1 in --sign-key) SIGN_KEY=$2; shift 2 ;; --sign-key=*) SIGN_KEY=${1#*=}; shift ;; *) ARGS+=("$1"); shift ;; esac; done
 TARGETS="${ARGS[*]:-org single lite debian}"
 # check the signing key now, not after an hour of building
@@ -39,7 +40,7 @@ case " $TARGETS " in *-tls13\ *)
   (cd $S && grep " openssl-$OSSL.tar.gz\$" sources.sha256 | sha256sum -c -)
   KEYS=keys-openssl $S/verify-nginx.sh openssl-$OSSL.tar.gz ;;
 esac
-for c in $RELEASES; do docker pull -q "$(img $c)" >/dev/null; done
+for c in $DEBIAN_RELEASES; do docker pull -q "$(img $c)" >/dev/null; done
 $S/verify-debian-source.sh $S/debian/$DEBSRC "$(img buster)"
 rm -rf $S/debian/debian; tar xJf $S/debian/$DEBSRC -C $S/debian
 export SOURCE_DATE_EPOCH=$(date -u -d "$(tar xzOf $S/nginx-$NV.tar.gz nginx-$NV/CHANGES | grep -m1 "Changes with" | sed 's/.* \([0-9]\+ [A-Za-z]\+ [0-9]\+\)$/\1/')" +%s)
@@ -77,7 +78,9 @@ for t in $TARGETS; do
     org)    parallel_builds org org/build.sh $DIST/org;  repo org/mkrepo.sh $DIST/org $DIST/repo nginx-repo ;;
     single) parallel_builds single org/build-single.sh $DIST/single ;;
     lite)   parallel_builds lite lite/build-lite.sh $DIST/lite ;;
-    debian) parallel_builds debian debian/build-debian.sh $DIST/debian; repo debian/mkrepo-debian.sh $DIST/debian $DIST/repo-debian nginx-debian-repo ;;
+    # the Debian-scheme repo also covers Debian 11 bullseye (the other targets stop at buster)
+    debian) RELEASES="$DEBIAN_RELEASES" parallel_builds debian debian/build-debian.sh $DIST/debian
+            RELEASES="$DEBIAN_RELEASES" repo debian/mkrepo-debian.sh $DIST/debian $DIST/repo-debian nginx-debian-repo ;;
     single-tls13) RELEASES="jessie stretch" EXTRA_ENV="-e OSSL=$OSSL" parallel_builds single-tls13 org/build-single.sh $DIST/single-tls13 ;;
     debian-tls13) RELEASES="jessie stretch" EXTRA_ENV="-e OSSL=$OSSL" parallel_builds debian-tls13 debian/build-debian.sh $DIST/debian-tls13
                   RELEASES="jessie stretch" repo debian/mkrepo-debian.sh $DIST/debian-tls13 $DIST/repo-debian-tls13 nginx-debian-repo-tls13 ;;
