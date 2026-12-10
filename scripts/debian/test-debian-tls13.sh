@@ -1,5 +1,5 @@
 # test-debian-tls13.sh <codename> <port>   (debian/eol:<codename>, --network host)
-# /opt/repo-plain = nginx-debian-repo (1.30.8-1~debNu1), /opt/repo = nginx-debian-repo-tls13, /sync = rw dir
+# /opt/repo-plain = nginx-debian-repo (1.30.9-1~debNu1), /opt/repo = nginx-debian-repo-tls13, /sync = rw dir
 # with a test certificate c.pem + key k.pem (minimal images have no openssl binary).
 # Installs nginx-full from the plain repo, dist-upgrades to +tls13, checks every module loads, serves TLS on
 # :<port> (http) and :<port+1> (stream ssl), then waits for /sync/done so the host can run a TLS 1.3 client.

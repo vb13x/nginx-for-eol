@@ -1,9 +1,9 @@
 #!/bin/bash
 # Runs inside debian/eol:<codename> container. Args: codename
-# OSSL=<version>: TLS 1.3 variant (jessie/stretch): OpenSSL compiled in statically, HTTP/3, version 1.30.8-1+tls13~<codename>
+# OSSL=<version>: TLS 1.3 variant (jessie/stretch): OpenSSL compiled in statically, HTTP/3, version 1.30.9-1+tls13~<codename>
 set -euo pipefail
 . /src/lib.sh
-CODENAME=$1; NV=1.30.8; OSSL=${OSSL:-}; TAG=; [ -z "$OSSL" ] || TAG=+tls13; REV=1$TAG~$CODENAME; MIRROR=http://127.0.0.1:8080
+CODENAME=$1; NV=1.30.9; OSSL=${OSSL:-}; TAG=; [ -z "$OSSL" ] || TAG=+tls13; REV=1$TAG~$CODENAME; MIRROR=http://127.0.0.1:8080
 # PHASE=deps: install build deps as root with network (signatures verified by apt).
 # PHASE=build: compile/package, run by build-all.sh offline as a non-root user. Default: both.
 PHASE=${PHASE:-all}

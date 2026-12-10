@@ -1,6 +1,6 @@
-# nginx-for-eol: nginx 1.30.8 для Debian 8 / 9 / 10 / 11 (amd64)
+# nginx-for-eol: nginx 1.30.9 для Debian 8 / 9 / 10 / 11 (amd64)
 
-Свіжий nginx (1.30.8, stable з nginx.org, підпис перевірено) зібраний для старих Debian: 8 jessie, 9 stretch, 10 buster, 11 bullseye
+Свіжий nginx (1.30.9, stable з nginx.org, підпис перевірено) зібраний для старих Debian: 8 jessie, 9 stretch, 10 buster, 11 bullseye
 (Debian 11 лише в репозиторії за схемою Debian).
 Готові пакети лежать у каталозі [`packages/`](packages/), контрольні суми в `packages/SHA256SUMS`.
 
@@ -14,15 +14,23 @@
 >
 > All third-party software is distributed under its respective license.
 
+## Що нового в 1.30.9
+
+nginx 1.30.9 (09.12.2026) закриває шість вразливостей: CVE-2026-137663 (use-after-free при discard тіла запиту з підзапитом),
+CVE-2026-141128 (segfault з TLSv1.3 у keepalive), CVE-2026-141132 (переповнення буфера з `underscores_in_headers` до
+FastCGI/SCGI/uwsgi), CVE-2026-141133 (витік пам'яті через `$document_root`), CVE-2026-141135 (HTTP/3 + OCSP),
+CVE-2026-141138 (ngx_http_mp4_module). Оновлення з 1.30.8: `apt-get update && apt-get dist-upgrade` з новим
+архівом репозиторію або `dpkg -i` нового standalone-пакета. Пакети 1.30.8 лишаються в історії git.
+
 ## Що є в `packages/`
 
 | Файл | Що це |
 |---|---|
 | `repo-org/nginx-repo-<реліз>.tar.gz` | apt-репозиторій за схемою nginx.org: `nginx` + `nginx-module-*` + `nginx-dbg`, із залежностями (`deps`) для встановлення без інтернету |
 | `repo-debian/nginx-debian-repo-<реліз>.tar.gz` | apt-репозиторій за схемою Debian: `nginx-common`, `nginx-core`, `nginx-light`, `nginx-full`, `nginx`, `libnginx-mod-*`, із залежностями |
-| `standalone/nginx_1.30.8-1~<реліз>_amd64.deb` | один пакет «все в одному» |
-| `lite/nginx-lite*_1.30.8-1~<реліз>_amd64.deb` | полегшена збірка та її додаткові модулі |
-| `tls13/standalone/nginx_1.30.8-1+tls13~<реліз>_amd64.deb` | Debian 8/9: «все в одному» з TLS 1.3 (OpenSSL 3.5 вбудовано), див. [TLS 1.3](#tls-13-для-debian-8-і-9) |
+| `standalone/nginx_1.30.9-1~<реліз>_amd64.deb` | один пакет «все в одному» |
+| `lite/nginx-lite*_1.30.9-1~<реліз>_amd64.deb` | полегшена збірка та її додаткові модулі |
+| `tls13/standalone/nginx_1.30.9-1+tls13~<реліз>_amd64.deb` | Debian 8/9: «все в одному» з TLS 1.3 (OpenSSL 3.5 вбудовано), див. [TLS 1.3](#tls-13-для-debian-8-і-9) |
 | `tls13/repo-debian/nginx-debian-repo-tls13-<реліз>.tar.gz` | Debian 8/9: apt-репозиторій за схемою Debian з TLS 1.3 |
 | `SHA256SUMS` | контрольні суми |
 
@@ -56,7 +64,7 @@ HTTP-релей на `127.0.0.1:8080` до `https://archive.debian.org`.
 - компонент `main`: `nginx`, `nginx-module-xslt`, `nginx-module-image-filter`, `nginx-module-geoip`, `nginx-dbg`
 - компонент `deps`: усі залежності з архіву Debian, яких немає на мінімальній системі (libssl, libgd3, libxslt, logrotate тощо), тож встановлення працює без інтернету
 
-Окремо в цьому ж каталозі лежать standalone-пакети `nginx_1.30.8-1~<реліз>_amd64.deb`: один пакет «все в одному»
+Окремо в цьому ж каталозі лежать standalone-пакети `nginx_1.30.9-1~<реліз>_amd64.deb`: один пакет «все в одному»
 (xslt, image_filter, geoip вбудовані в бінарник). Встановлення: `dpkg -i nginx_*.deb && apt-get -f install`
 (залежності беруться з дзеркал Debian). Не змішуйте його з пакетами з репозиторію: версія однакова, а вміст різний.
 
@@ -94,14 +102,14 @@ apt-get install nginx-module-geoip nginx-module-xslt nginx-module-image-filter  
 
 Встановлення (приклад для buster):
 ```sh
-dpkg -i nginx-lite_1.30.8-1~buster_amd64.deb && apt-get -f install
-dpkg -i nginx-lite-module-geoip_1.30.8-1~buster_amd64.deb && apt-get -f install   # за потреби
+dpkg -i nginx-lite_1.30.9-1~buster_amd64.deb && apt-get -f install
+dpkg -i nginx-lite-module-geoip_1.30.9-1~buster_amd64.deb && apt-get -f install   # за потреби
 ```
 Для GeoIP потрібні бази, наприклад пакет `geoip-database`. `nginx-lite` конфліктує з `nginx`, тож на сервері має бути щось одне.
 
 ## Репозиторій за схемою Debian: `nginx-debian-repo-<реліз>.tar.gz`
 
-Той самий nginx 1.30.8, але розбитий на пакети так, як у Debian (схема Debian 11): конфіги, init-скрипт,
+Той самий nginx 1.30.9, але розбитий на пакети так, як у Debian (схема Debian 11): конфіги, init-скрипт,
 systemd-юніт і logrotate узяті з офіційного Debian-пакета nginx 1.18.0-6.1+deb11u3.
 
 | Пакет | Що це |
@@ -113,7 +121,7 @@ systemd-юніт і logrotate узяті з офіційного Debian-паке
 | `nginx` | метапакет: ставить nginx-core (або залишає вже встановлений full/light) |
 | `libnginx-mod-*` | динамічні модулі; додатково є http-fancyindex і http-cache-purge |
 
-Версії мають вигляд `1.30.8-1~deb8u1` / `~deb9u1` / `~deb10u1` / `~deb11u1`, тобто вищі за штатні Debian, тому `apt-get dist-upgrade`
+Версії мають вигляд `1.30.9-1~deb8u1` / `~deb9u1` / `~deb10u1` / `~deb11u1`, тобто вищі за штатні Debian, тому `apt-get dist-upgrade`
 оновлює штатний nginx (nginx-full + nginx-common + libnginx-mod-*) на цей. Перевірено на Debian 8, 9, 10, 11: оновлення поверх
 штатного nginx, `nginx -t` з усіма модулями, бінарне оновлення без зупинки (`/etc/init.d/nginx upgrade`).
 
@@ -140,22 +148,22 @@ apt-get dist-upgrade             # або оновлення штатного ng
 Системний OpenSSL у jessie (1.0.1t) і stretch (1.1.0l) не вміє TLS 1.3, а jessie ще й ALPN (тому браузери там не
 використовують HTTP/2). Для цих двох релізів є окремі збірки, у які статично вбудовано **OpenSSL 3.5.10 LTS**
 (`--with-openssl`, підпис тарбола перевіряється ключем із `scripts/keys-openssl/`). Системний libssl не використовується.
-Усі пакети мають примітку `+tls13` у версії й назві файлу: `1.30.8-1+tls13~jessie`, `1.30.8-1+tls13~deb8u1` тощо.
-Такі версії вищі за `1.30.8-1~…`, тож звичайні збірки оновлюються на них.
+Усі пакети мають примітку `+tls13` у версії й назві файлу: `1.30.9-1+tls13~jessie`, `1.30.9-1+tls13~deb8u1` тощо.
+Такі версії вищі за `1.30.9-1~…`, тож звичайні збірки оновлюються на них.
 
 | Файл | Що це |
 |---|---|
-| `packages/tls13/standalone/nginx_1.30.8-1+tls13~<реліз>_amd64.deb` | «все в одному», як `standalone/`, плюс HTTP/3 |
+| `packages/tls13/standalone/nginx_1.30.9-1+tls13~<реліз>_amd64.deb` | «все в одному», як `standalone/`, плюс HTTP/3 |
 | `packages/tls13/repo-debian/nginx-debian-repo-tls13-<реліз>.tar.gz` | схема Debian: `nginx-common`, `nginx-core`, `nginx-light`, `nginx-full`, `nginx`, усі 15 `libnginx-mod-*`, плюс `deps` |
 
-У репозиторії модулі зібрані разом із тим самим бінарником і мають окремий ABI (`nginx-abi-1.30.8-1+tls13`), тож
+У репозиторії модулі зібрані разом із тим самим бінарником і мають окремий ABI (`nginx-abi-1.30.9-1+tls13`), тож
 модулі зі звичайного репозиторію з ними не змішаються.
 
 ```sh
 tar xzf nginx-debian-repo-tls13-stretch.tar.gz -C /opt      # -> /opt/nginx-debian-repo-tls13
 echo "deb [trusted=yes] file:/opt/nginx-debian-repo-tls13 stretch main deps" > /etc/apt/sources.list.d/nginx-tls13.list
 apt-get update
-apt-get dist-upgrade       # штатний nginx або 1.30.8-1~deb9u1 -> 1.30.8-1+tls13~deb9u1
+apt-get dist-upgrade       # штатний nginx або 1.30.9-1~deb9u1 -> 1.30.9-1+tls13~deb9u1
 ```
 
 Підпис GPG працює так само, як для інших репозиторіїв (див. [Підпис репозиторію](#підпис-репозиторію-замість-trustedyes)):
@@ -164,7 +172,7 @@ apt-get dist-upgrade       # штатний nginx або 1.30.8-1~deb9u1 -> 1.30
 
 Перевірено в контейнерах jessie і stretch:
 - чисте встановлення `nginx`, `nginx-full`, `nginx-light` (`scripts/debian/test-debian.sh <реліз> clean`);
-- `dist-upgrade` зі штатного Debian nginx-full (`… upgrade`) і з `1.30.8-1~debNu1` (`scripts/debian/test-debian-tls13.sh`):
+- `dist-upgrade` зі штатного Debian nginx-full (`… upgrade`) і з `1.30.9-1~debNu1` (`scripts/debian/test-debian-tls13.sh`):
   усі 16 пакетів стали `+tls13`, `nginx -t` з 13 модулями проходить;
 - клієнт OpenSSL 3 з хоста: TLS 1.3 + ALPN h2 на http, TLS 1.3 у stream-ssl; TLS 1.2 також працює, а системний
   curl (OpenSSL 1.0.x) підключається по TLS 1.2;

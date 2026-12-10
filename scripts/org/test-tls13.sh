@@ -9,7 +9,7 @@ echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null
 apt-get install -y -qq curl openssl procps >/dev/null
-dpkg -i /out/nginx_1.30.8-1+tls13~${C}_amd64.deb >/tmp/inst.log 2>&1 || apt-get -f install -y -qq >>/tmp/inst.log 2>&1
+dpkg -i /out/nginx_1.30.9-1+tls13~${C}_amd64.deb >/tmp/inst.log 2>&1 || apt-get -f install -y -qq >>/tmp/inst.log 2>&1
 dpkg -s nginx | grep -E "^(Status|Version)"
 dpkg -s nginx | grep -E "^Depends"
 nginx -V 2>&1 | grep -E "built with|running with"
