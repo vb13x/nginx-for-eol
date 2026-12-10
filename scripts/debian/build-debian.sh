@@ -2,11 +2,11 @@
 # Debian-style nginx packages (bullseye packaging scheme) for an old Debian release.
 # Runs inside debian/eol:<codename>. /src = scripts/ (nginx tarball, extracted Debian debian/ dir), /out = output.
 # OSSL=<version> (e.g. 3.5.10): TLS 1.3 variant for jessie/stretch. OpenSSL from /src/openssl-$OSSL.tar.gz is
-# compiled into nginx statically (--with-openssl), versions get a "+tls13" marker: 1.30.8-1+tls13~debNu1
-# (newer than 1.30.8-1~debNu1), and the module ABI is separate so plain and tls13 packages never mix.
+# compiled into nginx statically (--with-openssl), versions get a "+tls13" marker: 1.30.9-1+tls13~debNu1
+# (newer than 1.30.9-1~debNu1), and the module ABI is separate so plain and tls13 packages never mix.
 set -euo pipefail
 . /src/lib.sh
-C=$1; CODENAME=$1; NV=1.30.8
+C=$1; CODENAME=$1; NV=1.30.9
 case $C in jessie) DN=8;; stretch) DN=9;; buster) DN=10;; bullseye) DN=11;; esac
 # security suite: "<c>/updates" up to buster, "<c>-security" from bullseye on
 SEC=$C/updates; [ $DN -ge 11 ] && SEC=$C-security

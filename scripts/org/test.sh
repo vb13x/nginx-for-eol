@@ -4,7 +4,7 @@ printf 'deb http://127.0.0.1:8080/debian %s main\ndeb http://127.0.0.1:8080/debi
 echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null
-apt-get install -y -qq curl openssl procps >/dev/null; dpkg -i /out/nginx_1.30.8-1~${C}_amd64.deb >/tmp/inst.log 2>&1 || apt-get -f install -y -qq >>/tmp/inst.log 2>&1; dpkg -s nginx | grep -E "^(Status|Version)"
+apt-get install -y -qq curl openssl procps >/dev/null; dpkg -i /out/nginx_1.30.9-1~${C}_amd64.deb >/tmp/inst.log 2>&1 || apt-get -f install -y -qq >>/tmp/inst.log 2>&1; dpkg -s nginx | grep -E "^(Status|Version)"
 mkdir -p /etc/nginx/ssl && openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost -keyout /etc/nginx/ssl/k.pem -out /etc/nginx/ssl/c.pem -days 1 2>/dev/null
 cat > /etc/nginx/conf.d/ssl.conf <<S
 server { listen 8443 ssl; http2 on; ssl_certificate /etc/nginx/ssl/c.pem; ssl_certificate_key /etc/nginx/ssl/k.pem; location / { root /usr/share/nginx/html; } }

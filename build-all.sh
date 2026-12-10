@@ -17,7 +17,7 @@
 #    all capabilities dropped, no-new-privileges
 #  - SOURCE_DATE_EPOCH = nginx release date from CHANGES; tarballs are written deterministically
 set -euo pipefail
-cd "$(dirname "$0")"; ROOT=$PWD; S=$ROOT/scripts; DIST=$ROOT/dist; NV=1.30.8
+cd "$(dirname "$0")"; ROOT=$PWD; S=$ROOT/scripts; DIST=$ROOT/dist; NV=1.30.9
 DEBSRC=nginx_1.18.0-6.1+deb11u3.debian.tar.xz; OSSL=3.5.10
 RELEASES="jessie stretch buster"; DEBIAN_RELEASES=${DEBIAN_RELEASES:-"$RELEASES bullseye"}; SIGN_KEY=${SIGN_KEY:-}; ARGS=()
 while [ $# -gt 0 ]; do case $1 in --sign-key) SIGN_KEY=$2; shift 2 ;; --sign-key=*) SIGN_KEY=${1#*=}; shift ;; *) ARGS+=("$1"); shift ;; esac; done

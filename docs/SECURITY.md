@@ -4,9 +4,9 @@
 
 ## 1. Перевірка GPG-підписів
 
-- **nginx**: `scripts/verify-nginx.sh` перевіряє `nginx-1.30.8.tar.gz.asc` ключами nginx.org з `scripts/keys/`.
+- **nginx**: `scripts/verify-nginx.sh` перевіряє `nginx-1.30.9.tar.gz.asc` ключами nginx.org з `scripts/keys/`.
   Приймається лише підпис ключем зі списку `scripts/keys/fingerprints.txt`. Додатково звіряється sha256 з `scripts/sources.sha256`.
-  Тарбол 1.30.8 підписаний ключем `D6786CE303D9A9022998DC6CC8464D549AF75C0A` (Sergey Kandaurov).
+  Тарбол 1.30.9 підписаний ключем `43387825DDB1BB97EC36BA5D007C8D7C15D87369` (Roman Arutyunyan; 1.30.8 був підписаний ключем Sergey Kandaurov `D6786CE303D9A9022998DC6CC8464D549AF75C0A`).
 - **Debian-пакування** (`nginx_1.18.0-6.1+deb11u3.debian.tar.xz`): `scripts/verify-debian-source.sh` перевіряє ланцюжок
   `InRelease` (підпис Debian Archive Automatic Signing Key 11/bullseye, перевірка `gpgv` з keyring закріпленого образу)
   → sha256 `main/source/Sources.xz` → sha256 тарбола. Плюс sha256 з `scripts/sources.sha256`.

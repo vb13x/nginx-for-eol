@@ -2,7 +2,7 @@
 # Runs inside debian/eol:<codename> container. Args: codename
 set -euo pipefail
 . /src/lib.sh
-CODENAME=$1; NV=1.30.8; REV=1~$CODENAME; MIRROR=http://127.0.0.1:8080
+CODENAME=$1; NV=1.30.9; REV=1~$CODENAME; MIRROR=http://127.0.0.1:8080
 # PHASE=deps: install build deps as root with network (signatures verified by apt).
 # PHASE=build: compile/package, run by build-all.sh offline as a non-root user. Default: both.
 PHASE=${PHASE:-all}
